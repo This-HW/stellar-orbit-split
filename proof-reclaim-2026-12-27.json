@@ -1,0 +1,123 @@
+{
+  "network": "testnet",
+  "horizon": "https://horizon-testnet.stellar.org",
+  "executed_at_utc": "2026-12-27T02:03:12.161201Z",
+  "executed_at_kst": "2026-12-27T11:03:12.161201+09:00",
+  "sender": "GAZPAE2H7QL6X4GC5QSCR4KUTNMBOSRU3OMNIDMSTY7BL236LFFPOUWQ",
+  "recipient": "GDGJ22CEV7ARWWEXTCCHBYMIA2RDD35LHTIODI3Q3WXEA4GH34BNOCRU",
+  "deadline_predicate": {
+    "before_absolute_time_unix": 1798337050,
+    "before_absolute_time_utc": "2026-12-27T02:04:10Z",
+    "before_absolute_time_kst": "2026-12-27T11:04:10+09:00",
+    "recipient_predicate": "before_absolute_time(1798337050)",
+    "sender_predicate": "not(before_absolute_time(1798337050))"
+  },
+  "create_tx_hash": "3c3c2687483016980dd83b7c1a90162d42852d659c11b45765a6833d0850b10b",
+  "create_submitted_at_utc": "2026-12-27T02:03:30.781770Z",
+  "balances": {
+    "claim_before_deadline": {
+      "balance_id": "000000004ebe392dd3733559ecf0f5fff5002d2e3e5ff119ba32e588b9c2c2169cb0976b",
+      "amount": "2.0000000",
+      "claimants": [
+        {
+          "destination": "GDGJ22CEV7ARWWEXTCCHBYMIA2RDD35LHTIODI3Q3WXEA4GH34BNOCRU",
+          "predicate": {
+            "abs_before": "2026-12-27T02:04:10Z",
+            "abs_before_epoch": "1798337050"
+          }
+        },
+        {
+          "destination": "GAZPAE2H7QL6X4GC5QSCR4KUTNMBOSRU3OMNIDMSTY7BL236LFFPOUWQ",
+          "predicate": {
+            "not": {
+              "abs_before": "2026-12-27T02:04:10Z",
+              "abs_before_epoch": "1798337050"
+            }
+          }
+        }
+      ]
+    },
+    "reclaim_after_deadline": {
+      "balance_id": "00000000d51a2f9b2798befcfb5068613fd9be5cd8032b37c38ac41680cf091def582021",
+      "amount": "5.0000000",
+      "claimants": [
+        {
+          "destination": "GDGJ22CEV7ARWWEXTCCHBYMIA2RDD35LHTIODI3Q3WXEA4GH34BNOCRU",
+          "predicate": {
+            "abs_before": "2026-12-27T02:04:10Z",
+            "abs_before_epoch": "1798337050"
+          }
+        },
+        {
+          "destination": "GAZPAE2H7QL6X4GC5QSCR4KUTNMBOSRU3OMNIDMSTY7BL236LFFPOUWQ",
+          "predicate": {
+            "not": {
+              "abs_before": "2026-12-27T02:04:10Z",
+              "abs_before_epoch": "1798337050"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "claim_before_deadline": {
+    "balance_id": "000000004ebe392dd3733559ecf0f5fff5002d2e3e5ff119ba32e588b9c2c2169cb0976b",
+    "claim_tx_hash": "171001225b8add0353d0885dbe68b3e777242b6a7d01dff719f958768d331116",
+    "submitted_at_utc": "2026-12-27T02:03:35.781420Z",
+    "submitted_before_deadline": true,
+    "successful": true
+  },
+  "ledger_closed_after_deadline": {
+    "closed_at_unix": 1798337060,
+    "closed_at_utc": "2026-12-27T02:04:20Z"
+  },
+  "after_deadline_recipient_attempt": {
+    "submitted_at_utc": "2026-12-27T02:04:22.619156Z",
+    "rejected": true,
+    "error": "The transaction failed when submitted to the stellar network (tx_failed / op_cannot_claim).",
+    "result_codes": {
+      "transaction": "tx_failed",
+      "operations": [
+        "op_cannot_claim"
+      ]
+    }
+  },
+  "balance_b_still_exists_after_rejected_claim": true,
+  "reclaim_after_deadline": {
+    "balance_id": "00000000d51a2f9b2798befcfb5068613fd9be5cd8032b37c38ac41680cf091def582021",
+    "reclaim_tx_hash": "f4d645c627527e2eab1525d618ee49689a9442accab33304eede108768d22b9f",
+    "submitted_at_utc": "2026-12-27T02:04:30.781868Z",
+    "submitted_after_deadline": true,
+    "sender_native_balance_before": "9992.9999800",
+    "balance_after_reclaim_http_status": 404,
+    "sender_native_balance_after": "9997.9999700"
+  },
+  "open_claimable_balances_for_recipient_after_reclaim": 0,
+  "horizon_tx_recheck": {
+    "create": {
+      "http_status": 200,
+      "successful": true,
+      "ledger": 6462670,
+      "closed_at": "2026-12-27T02:03:30Z",
+      "fee_charged": "200",
+      "operation_count": 2
+    },
+    "claim_before_deadline": {
+      "http_status": 200,
+      "successful": true,
+      "ledger": 6462671,
+      "closed_at": "2026-12-27T02:03:35Z",
+      "fee_charged": "100",
+      "operation_count": 1
+    },
+    "reclaim": {
+      "http_status": 200,
+      "successful": true,
+      "ledger": 6462682,
+      "closed_at": "2026-12-27T02:04:30Z",
+      "fee_charged": "100",
+      "operation_count": 1
+    }
+  },
+  "verified": true
+}

@@ -1,0 +1,11 @@
+{
+  "sender": "GASE2YU5PZUTYZ5SHFRFYY7F3ZPEHFD24RZTUVBVTUKXT5GQNDCMNOBE",
+  "recipient": "GBZYF5TG53VX4WCSRCGFLEHLFWDPSVT2Z7WZXMBDYXK2UFXWYJZFUW2M",
+  "create_tx_hash": "c198bfa462eebb91f11b3872409a7d78ded548a01fcff8abc2ebd7ccbb1bfc4f",
+  "balance_id": "00000000a669a66ca3da47185efe818f8807f3cf515a5a920fabfc2358b6f9a65a35fefe",
+  "amount": "20",
+  "claim_tx_hash": "a8a9ed039856293261b3b87fad25b94647aceb953544904ecefbdd6e420fe90e",
+  "recipient_native_balance": "10019.9999900",
+  "open_claimable_balances_after_claim": 0,
+  "verified": true
+}
