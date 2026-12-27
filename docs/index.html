@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Orbit Split — group settlement on Stellar Claimable Balances</title>
-<meta name="description" content="Orbit Split turns a group bill into Stellar Claimable Balances: each share is locked with a deadline predicate, claimed with one signature, and anything unclaimed after the deadline returns to the sender automatically. Live testnet proof and settlement simulator.">
+<meta name="description" content="Orbit Split turns a group bill into Stellar Claimable Balances: each share is locked with a deadline predicate and claimed with one signature; after the deadline, the sender can reclaim unclaimed shares. Live testnet proof and settlement simulator.">
 <meta name="color-scheme" content="dark">
 <style>
   :root {
@@ -417,8 +417,8 @@
     <div class="wrap hero-grid">
       <div class="hero-copy">
         <p class="eyebrow"><span class="pulse" aria-hidden="true"></span> Stellar Hacks: Full Orbit · Testnet entry</p>
-        <h1>Split the bill.<br><span class="grad">No one has to join first.</span></h1>
-        <p class="lead">Orbit Split turns a group tab into <strong>Stellar Claimable Balances</strong>. Every share is locked with a deadline predicate, claimed with one signature, and whatever is still unclaimed when the deadline passes <strong>returns to the sender automatically</strong> — no contract, no server, no chasing.</p>
+        <h1>Split the bill.<br><span class="grad">No custodian. No smart contract.</span></h1>
+        <p class="lead">Orbit Split turns a group tab into <strong>Stellar Claimable Balances</strong>. Every share is locked with a deadline predicate and claimed with one signature; after the deadline, <strong>the sender can reclaim</strong> whatever is still unclaimed — one transaction, no server, no chasing.</p>
         <div class="cta-row">
           <a class="btn primary" href="#proof">See the live testnet proof</a>
           <a class="btn ghost" href="#simulator">Try the settlement simulator</a>
@@ -647,9 +647,9 @@ sender    → <span class="c3">not</span>(<span class="c1">before_absolute_time<
         <article class="panel how-card">
           <div class="how-top">
             <span class="step-num" aria-hidden="true">3</span>
-            <h3>Unclaimed shares come home automatically</h3>
+            <h3>Unclaimed shares can be reclaimed by the sender after the deadline</h3>
           </div>
-          <p>The sender is a second claimant with <code>not(before_absolute_time(deadline))</code>. Once the ledger clock passes the deadline, the sender claims back exactly what nobody took — no cron job, no manual reminder, no lost balance sitting on the ledger.</p>
+          <p>The sender is a second claimant with <code>not(before_absolute_time(deadline))</code>. Once the ledger clock passes the deadline, the protocol accepts a claim transaction from the sender for exactly what nobody took — in the 2026-12-27 run, the sender reclaimed the unclaimed 5 XLM 20 seconds after the deadline. The sender submits the reclaim transaction; nothing happens on its own.</p>
           <div class="how-foot">
             <span class="tag ok">Verified · testnet</span>
             <span class="tag">tx f4d645c6…</span>

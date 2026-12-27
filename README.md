@@ -1,8 +1,8 @@
 # Orbit Split — group settlement on Stellar Claimable Balances
 
-**Split a group bill. Nobody has to join first.**
+**Group settlement on Stellar Claimable Balances — claim with one signature; after the deadline, the sender can reclaim unclaimed shares.**
 
-Orbit Split turns a group tab — a trip, a dinner, a group order — into Stellar **Claimable Balances**. Each person's share is locked with a **deadline predicate**, claimed with one signature, and anything still unclaimed when the deadline passes **returns to the sender automatically**: no smart contract, no custodian, no chasing.
+Orbit Split turns a group tab — a trip, a dinner, a group order — into Stellar **Claimable Balances**. Each person's share is locked with a **deadline predicate** and claimed with one signature; after the deadline, **the sender can reclaim any share nobody claimed** in one transaction. No custodian. No smart contract.
 
 > Entry for [**Stellar Hacks: Full Orbit**](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) (Stellar Development Foundation on DoraHacks, Dec 14–29, 2026 · submission deadline **2026-12-29 20:00 UTC / 2026-12-30 05:00 KST**).
 >
@@ -18,7 +18,7 @@ Orbit Split replaces that with **native Stellar Claimable Balances**:
 
 1. The payer puts each person's share into a Claimable Balance with two claimants: the recipient and the fallback (the sender).
 2. The recipient claims with one Stellar signature before the deadline.
-3. Once the deadline passes, the sender can claim back whatever nobody picked up — automatically, using the protocol's own time predicate.
+3. Once the deadline passes, the sender can reclaim whatever nobody picked up — one claim transaction, accepted by the protocol's own time predicate (verified in the 2026-12-27 run).
 
 It is for roommates, travel groups, club treasurers, group-order organisers — anyone in Korea or elsewhere who splits small bills and wants a **conditional payment with a built-in expiry**, not another ledger they have to police.
 
