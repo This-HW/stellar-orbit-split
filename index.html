@@ -1,0 +1,1265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Split — group settlement on Stellar Claimable Balances</title>
+<meta name="description" content="Orbit Split turns a group bill into Stellar Claimable Balances: each share is locked with a deadline predicate, claimed with one signature, and anything unclaimed after the deadline returns to the sender automatically. Live testnet proof and settlement simulator.">
+<meta name="color-scheme" content="dark">
+<style>
+  :root {
+    --bg: #050816;
+    --bg-2: #081027;
+    --panel: rgba(16, 25, 56, .74);
+    --panel-solid: #0c1533;
+    --panel-2: rgba(11, 18, 42, .82);
+    --line: rgba(132, 152, 255, .16);
+    --line-strong: rgba(132, 152, 255, .30);
+    --text: #eef2ff;
+    --muted: #98a5cc;
+    --muted-2: #6f7ca6;
+    --cyan: #5eead4;
+    --violet: #9385ff;
+    --blue: #60a5fa;
+    --amber: #ffc66d;
+    --green: #4ade80;
+    --red: #ff8796;
+    --radius: 22px;
+    --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    --sans: "Inter", "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    color: var(--text);
+    background:
+      radial-gradient(1100px 620px at 10% -10%, rgba(124, 92, 255, .30), transparent 62%),
+      radial-gradient(900px 560px at 92% 4%, rgba(45, 212, 191, .16), transparent 60%),
+      radial-gradient(900px 800px at 50% 100%, rgba(76, 110, 245, .15), transparent 62%),
+      var(--bg);
+    background-attachment: fixed;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      radial-gradient(1px 1px at 12% 22%, rgba(255,255,255,.55), transparent),
+      radial-gradient(1px 1px at 82% 12%, rgba(255,255,255,.45), transparent),
+      radial-gradient(1px 1px at 67% 46%, rgba(255,255,255,.30), transparent),
+      radial-gradient(1.2px 1.2px at 28% 72%, rgba(255,255,255,.35), transparent),
+      radial-gradient(1px 1px at 90% 78%, rgba(255,255,255,.32), transparent),
+      radial-gradient(1px 1px at 44% 34%, rgba(255,255,255,.26), transparent);
+    opacity: .8;
+    z-index: 0;
+  }
+  ::selection { background: rgba(94, 234, 212, .28); }
+
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre, .mono { font-family: var(--mono); }
+
+  .wrap { width: min(1160px, calc(100% - 40px)); margin: 0 auto; position: relative; z-index: 1; }
+  .skip {
+    position: absolute; left: -999px; top: 8px; z-index: 99;
+    background: var(--cyan); color: #04201c; padding: 8px 14px; border-radius: 10px; font-weight: 600;
+  }
+  .skip:focus { left: 12px; }
+
+  /* ---------- header ---------- */
+  .site-header {
+    position: sticky; top: 0; z-index: 50;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    background: rgba(5, 8, 22, .72);
+    border-bottom: 1px solid rgba(132, 152, 255, .10);
+  }
+  .nav { display: flex; align-items: center; gap: 24px; height: 68px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.06rem; letter-spacing: -.01em; color: var(--text); }
+  .brand:hover { text-decoration: none; }
+  .brand svg { width: 30px; height: 30px; }
+  .nav-links { display: flex; gap: 6px; margin-left: 8px; }
+  .nav-links a {
+    color: var(--muted); font-size: .92rem; font-weight: 500;
+    padding: 7px 12px; border-radius: 999px; transition: color .15s, background .15s;
+  }
+  .nav-links a:hover { color: var(--text); background: rgba(132, 152, 255, .12); text-decoration: none; }
+  .net-chip {
+    margin-left: auto; display: inline-flex; align-items: center; gap: 8px;
+    font-size: .78rem; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px;
+    background: rgba(10, 18, 42, .65); white-space: nowrap; max-width: 48vw; overflow: hidden; text-overflow: ellipsis;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 4px rgba(255, 198, 109, .15); flex: none; }
+  .net-chip.ok .dot { background: var(--green); box-shadow: 0 0 0 4px rgba(74, 222, 128, .15); }
+  .net-chip.err .dot { background: var(--red); box-shadow: 0 0 0 4px rgba(255, 135, 150, .15); }
+
+  /* ---------- hero ---------- */
+  .hero { padding: 78px 0 54px; }
+  .hero-grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 40px; align-items: center; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-size: .78rem; letter-spacing: .10em; text-transform: uppercase; font-weight: 600;
+    color: var(--cyan); margin: 0 0 22px;
+    border: 1px solid rgba(94, 234, 212, .25); background: rgba(94, 234, 212, .07);
+    border-radius: 999px; padding: 6px 14px;
+  }
+  .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 0 0 rgba(94, 234, 212, .6); animation: pulse 2.4s ease-out infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(94, 234, 212, .55); }
+    70% { box-shadow: 0 0 0 9px rgba(94, 234, 212, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(94, 234, 212, 0); }
+  }
+  h1 { font-size: clamp(2.45rem, 5.6vw, 4.35rem); line-height: 1.02; letter-spacing: -.045em; margin: 0 0 22px; font-weight: 800; }
+  .grad { background: linear-gradient(100deg, #5eead4 5%, #93c5fd 42%, #b39bff 74%, #ffc66d 108%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .lead { font-size: 1.09rem; color: #b7c2e4; max-width: 600px; margin: 0 0 30px; }
+  .lead strong { color: var(--text); font-weight: 600; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 36px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1px solid transparent; border-radius: 999px; padding: 12px 22px;
+    font: inherit; font-weight: 600; font-size: .95rem; color: var(--text); cursor: pointer;
+    transition: transform .15s, box-shadow .15s, background .15s, border-color .15s;
+    text-decoration: none; white-space: nowrap;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn:focus-visible, .chip:focus-visible, input:focus-visible, select:focus-visible, .stepper button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  .btn.primary { background: linear-gradient(120deg, #5eead4, #7dd3fc 55%, #a79bff); color: #061327; box-shadow: 0 10px 34px rgba(94, 234, 212, .22); }
+  .btn.primary:hover { box-shadow: 0 14px 40px rgba(94, 234, 212, .32); }
+  .btn.ghost { background: rgba(16, 25, 56, .55); border-color: var(--line-strong); color: var(--text); }
+  .btn.ghost:hover { background: rgba(24, 36, 78, .7); border-color: rgba(154, 172, 255, .48); }
+  .btn.small { padding: 9px 16px; font-size: .84rem; }
+  .btn[disabled] { opacity: .55; cursor: progress; transform: none; }
+  .hero-facts { list-style: none; display: flex; flex-wrap: wrap; gap: 10px 28px; padding: 0; margin: 0; }
+  .hero-facts li { display: flex; flex-direction: column; gap: 1px; }
+  .hero-facts b { font-size: 1.12rem; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+  .hero-facts span { font-size: .78rem; color: var(--muted-2); }
+
+  .hero-art { position: relative; display: flex; justify-content: center; }
+  .art-glow { position: absolute; inset: 8%; border-radius: 50%; background: radial-gradient(circle, rgba(124, 108, 255, .32), rgba(94, 234, 212, .10) 48%, transparent 70%); filter: blur(34px); }
+  .orbit-svg { width: min(100%, 520px); height: auto; position: relative; overflow: visible; }
+  .orbit-line { fill: none; stroke: rgba(144, 162, 255, .20); stroke-width: 1.2; }
+  .orbit-line.dashed { stroke-dasharray: 3 9; animation: dash 42s linear infinite; }
+  .orbit-line.strong { stroke: rgba(144, 162, 255, .30); }
+  @keyframes dash { to { stroke-dashoffset: -480; } }
+  .node-halo { fill: none; stroke-width: 1.2; stroke-opacity: .45; animation: halo 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  .node-halo.h2 { animation-delay: 1.2s; }
+  .node-halo.h3 { animation-delay: 2.4s; }
+  @keyframes halo { 0%, 100% { transform: scale(.86); opacity: .55; } 50% { transform: scale(1.18); opacity: .12; } }
+  .path { fill: none; stroke-width: 1.6; stroke-linecap: round; }
+  .path.claim { stroke: url(#pathClaim); stroke-dasharray: 4 8; animation: flow 2.8s linear infinite; }
+  .path.hold { stroke: rgba(144, 162, 255, .22); stroke-dasharray: 2 8; }
+  .path.return { stroke: url(#pathReturn); stroke-dasharray: 4 8; animation: flow 3.4s linear infinite reverse; }
+  @keyframes flow { to { stroke-dashoffset: -48; } }
+  .svg-label { font-family: var(--sans); font-size: 12.5px; fill: #b8c4e8; letter-spacing: .01em; }
+  .svg-label.small { font-size: 11px; fill: #7d8bb5; letter-spacing: .06em; text-transform: uppercase; }
+  .core-label { font-family: var(--sans); font-size: 18px; font-weight: 700; fill: #fff; letter-spacing: -.02em; }
+  .core-sub { font-family: var(--mono); font-size: 10.5px; fill: #b6c2ea; letter-spacing: .08em; }
+
+  /* ---------- sections ---------- */
+  .section { padding: 70px 0 10px; scroll-margin-top: 70px; }
+  .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 26px; }
+  .kicker { font-size: .78rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; color: var(--violet); margin: 0 0 10px; }
+  h2 { font-size: clamp(1.8rem, 3.4vw, 2.6rem); line-height: 1.12; letter-spacing: -.035em; margin: 0 0 12px; font-weight: 750; }
+  .sub { color: var(--muted); margin: 0; max-width: 720px; font-size: .98rem; }
+  .sub code { color: #c7d2fe; font-size: .88em; background: rgba(132, 152, 255, .10); padding: 1px 6px; border-radius: 6px; }
+  .tag {
+    display: inline-flex; align-items: center; gap: 6px; flex: none;
+    font-size: .72rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase;
+    padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--muted);
+    background: rgba(16, 25, 56, .6); white-space: nowrap;
+  }
+  .tag.calc { color: var(--amber); border-color: rgba(255, 198, 109, .32); background: rgba(255, 198, 109, .08); }
+  .tag.ok { color: var(--green); border-color: rgba(74, 222, 128, .32); background: rgba(74, 222, 128, .08); }
+  .tag.design { color: var(--violet); border-color: rgba(147, 133, 255, .35); background: rgba(147, 133, 255, .10); }
+
+  .panel {
+    min-width: 0;
+    background: linear-gradient(180deg, rgba(20, 31, 68, .78), rgba(9, 15, 38, .82));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    box-shadow: 0 24px 60px rgba(2, 5, 18, .42), inset 0 1px 0 rgba(255, 255, 255, .04);
+  }
+
+  /* ---------- proof ---------- */
+  .banner {
+    display: block;
+    padding: 12px 16px; border-radius: 14px; font-size: .86rem; margin-bottom: 20px;
+    border: 1px solid var(--line); background: rgba(16, 25, 56, .55); color: var(--muted);
+  }
+  .banner b { color: var(--text); font-weight: 600; }
+  .banner.ok { border-color: rgba(74, 222, 128, .24); background: rgba(74, 222, 128, .06); color: #b7ecc9; }
+  .banner.warn { border-color: rgba(255, 198, 109, .26); background: rgba(255, 198, 109, .06); color: #f3d7a5; }
+  .banner.err { border-color: rgba(255, 135, 150, .28); background: rgba(255, 135, 150, .07); color: #ffc0c9; }
+  .banner code { color: inherit; opacity: .9; }
+
+  .table-scroll { overflow-x: auto; border-radius: 16px; border: 1px solid var(--line); background: rgba(7, 12, 32, .55); -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; min-width: 880px; font-size: .86rem; }
+  thead th {
+    text-align: left; font-size: .70rem; letter-spacing: .10em; text-transform: uppercase; color: var(--muted-2);
+    padding: 12px 14px; border-bottom: 1px solid var(--line); font-weight: 600; white-space: nowrap;
+  }
+  tbody td { padding: 13px 14px; border-bottom: 1px solid rgba(132, 152, 255, .08); vertical-align: top; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover td { background: rgba(132, 152, 255, .035); }
+  tr.group-row td {
+    padding: 10px 14px; background: rgba(132, 152, 255, .065); color: #c3cdf0;
+    font-size: .74rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+    border-bottom: 1px solid var(--line);
+  }
+  .op-title { font-weight: 600; color: var(--text); }
+  .op-desc { color: var(--muted); font-size: .79rem; margin-top: 3px; line-height: 1.45; max-width: 360px; }
+  .hash-link { font-family: var(--mono); font-size: .74rem; color: #9fd8ff; word-break: break-all; line-height: 1.45; }
+  .hash-link:hover { color: var(--cyan); }
+  .num { font-variant-numeric: tabular-nums; white-space: nowrap; color: #cdd6f4; }
+  .status-cell { white-space: nowrap; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; font-size: .72rem; font-weight: 700;
+    padding: 4px 9px; border-radius: 999px; white-space: nowrap; border: 1px solid transparent;
+  }
+  .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .badge.ok { color: #7ef0a6; background: rgba(74, 222, 128, .10); border-color: rgba(74, 222, 128, .25); }
+  .badge.err { color: #ff9eaa; background: rgba(255, 135, 150, .10); border-color: rgba(255, 135, 150, .28); }
+  .badge.snap { color: #9bb9ff; background: rgba(96, 165, 250, .10); border-color: rgba(96, 165, 250, .25); }
+  .badge.wait { color: var(--amber); background: rgba(255, 198, 109, .08); border-color: rgba(255, 198, 109, .22); }
+
+  .proof-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+  .card { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; }
+  .card h3 { margin: 0 0 12px; font-size: 1rem; font-weight: 650; letter-spacing: -.01em; }
+  .card .mini { font-size: .78rem; color: var(--muted-2); margin: 0 0 14px; }
+  .acct { padding: 12px 0; border-top: 1px solid rgba(132, 152, 255, .09); }
+  .acct:first-of-type { border-top: 0; padding-top: 0; }
+  .acct-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .acct-role { font-size: .80rem; font-weight: 600; color: #d6deff; }
+  .acct-addr { font-family: var(--mono); font-size: .70rem; color: var(--muted-2); word-break: break-all; line-height: 1.5; }
+  .acct-figs { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 8px; align-items: baseline; }
+  .fig b { font-family: var(--mono); font-size: .86rem; color: var(--text); font-weight: 500; }
+  .fig span { font-size: .70rem; color: var(--muted-2); margin-left: 5px; }
+
+  .predicate-box { margin-top: 18px; padding: 20px 22px; }
+  .predicate-box h3 { margin: 0 0 4px; font-size: 1rem; font-weight: 650; }
+  .predicate-box .mini { margin: 0 0 14px; font-size: .78rem; color: var(--muted-2); }
+  pre.code {
+    max-width: 100%; margin: 0 0 20px; padding: 14px 16px; border-radius: 12px; overflow-x: auto;
+    background: rgba(3, 7, 20, .72); border: 1px solid rgba(132, 152, 255, .14);
+    font-size: .78rem; line-height: 1.65; color: #c9d4f7;
+  }
+  pre.code .c1 { color: var(--cyan); }
+  pre.code .c2 { color: var(--muted-2); }
+  pre.code .c3 { color: var(--amber); }
+  .timeline { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; padding: 0; margin: 0; }
+  .tstep { position: relative; padding: 20px 12px 0 0; }
+  .tstep::before { content: ""; position: absolute; top: 6px; left: 0; width: 11px; height: 11px; border-radius: 50%; background: var(--blue); box-shadow: 0 0 0 4px rgba(96, 165, 250, .14); z-index: 1; }
+  .tstep::after { content: ""; position: absolute; top: 11px; left: 14px; right: 2px; height: 1px; background: rgba(132, 152, 255, .20); }
+  .tstep:last-child::after { display: none; }
+  .tstep.ok::before { background: var(--green); box-shadow: 0 0 0 4px rgba(74, 222, 128, .16); }
+  .tstep.fail::before { background: var(--red); box-shadow: 0 0 0 4px rgba(255, 135, 150, .16); }
+  .tstep.deadline::before { background: var(--amber); box-shadow: 0 0 0 4px rgba(255, 198, 109, .18); }
+  .tstep time { display: block; font-family: var(--mono); font-size: .72rem; color: var(--muted-2); margin-bottom: 3px; }
+  .tstep b { display: block; font-size: .84rem; font-weight: 600; margin-bottom: 2px; }
+  .tstep span { display: block; font-size: .74rem; color: var(--muted); line-height: 1.4; }
+
+  /* ---------- simulator ---------- */
+  .sim-grid { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 18px; align-items: start; }
+  .sim-form { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+  .field label { display: flex; justify-content: space-between; align-items: baseline; font-size: .80rem; font-weight: 600; color: #cfd8f7; margin-bottom: 7px; }
+  .hint { font-weight: 400; font-size: .72rem; color: var(--muted-2); }
+  .input-row { display: flex; gap: 8px; }
+  input[type="number"], input[type="datetime-local"], select {
+    width: 100%; font: inherit; font-size: .95rem; color: var(--text); background: rgba(4, 9, 26, .72);
+    border: 1px solid var(--line-strong); border-radius: 12px; padding: 11px 13px; min-height: 46px;
+    font-variant-numeric: tabular-nums;
+  }
+  select { width: auto; min-width: 96px; cursor: pointer; }
+  input:hover, select:hover { border-color: rgba(154, 172, 255, .5); }
+  input[type="datetime-local"] { color-scheme: dark; }
+  .stepper { display: flex; gap: 8px; }
+  .stepper input { text-align: center; }
+  .stepper button {
+    flex: none; width: 46px; min-height: 46px; font: inherit; font-size: 1.15rem; color: var(--text); cursor: pointer;
+    background: rgba(132, 152, 255, .10); border: 1px solid var(--line-strong); border-radius: 12px;
+  }
+  .stepper button:hover { background: rgba(132, 152, 255, .19); }
+  .quick-row { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+  .chip {
+    font: inherit; font-size: .74rem; color: var(--muted); cursor: pointer;
+    padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: rgba(16, 25, 56, .55);
+    transition: color .15s, border-color .15s, background .15s;
+  }
+  .chip:hover { color: var(--text); border-color: var(--line-strong); background: rgba(24, 36, 78, .7); }
+  .sim-note { margin: 0; font-size: .78rem; color: var(--muted-2); border-top: 1px solid rgba(132, 152, 255, .10); padding-top: 14px; }
+
+  .sim-result { padding: 24px 26px; }
+  .sim-result-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .sim-result-head h3 { margin: 0; font-size: .95rem; font-weight: 650; letter-spacing: -.01em; }
+  .sim-hero { padding: 18px 20px; border-radius: 16px; background: linear-gradient(135deg, rgba(94, 234, 212, .09), rgba(147, 133, 255, .10)); border: 1px solid rgba(94, 234, 212, .18); margin-bottom: 14px; }
+  .sim-hero .label { display: block; font-size: .74rem; color: var(--muted); letter-spacing: .04em; text-transform: uppercase; margin-bottom: 3px; }
+  .sim-hero strong { display: block; font-size: clamp(1.7rem, 3.6vw, 2.35rem); letter-spacing: -.035em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+  .sim-hero .subline { display: block; font-size: .79rem; color: var(--muted); margin-top: 4px; }
+  .sim-rows { display: grid; gap: 1px; background: rgba(132, 152, 255, .10); border: 1px solid rgba(132, 152, 255, .10); border-radius: 14px; overflow: hidden; margin-bottom: 14px; }
+  .sim-row { display: flex; justify-content: space-between; gap: 16px; align-items: baseline; padding: 10px 14px; background: rgba(8, 14, 36, .78); font-size: .84rem; }
+  .sim-row span { color: var(--muted); }
+  .sim-row b { font-weight: 550; text-align: right; font-variant-numeric: tabular-nums; }
+  .sim-row b small { display: block; font-weight: 400; font-size: .70rem; color: var(--muted-2); }
+  .share-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .share-chip { font-family: var(--mono); font-size: .72rem; padding: 4px 9px; border-radius: 8px; background: rgba(132, 152, 255, .09); border: 1px solid rgba(132, 152, 255, .15); color: #c7d2f5; }
+  .share-chip.more { font-family: var(--sans); color: var(--muted-2); background: transparent; }
+  .fees { border-top: 1px solid rgba(132, 152, 255, .11); padding-top: 14px; }
+  .fees h4 { margin: 0 0 8px; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted-2); font-weight: 600; }
+  .fee-row { display: flex; justify-content: space-between; gap: 16px; font-size: .80rem; padding: 4px 0; color: var(--muted); }
+  .fee-row b { color: #d7dfff; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+  .fine { margin: 12px 0 0; font-size: .72rem; color: var(--muted-2); line-height: 1.55; }
+  .sim-error { color: var(--red); font-size: .88rem; padding: 16px; border: 1px solid rgba(255, 135, 150, .25); border-radius: 14px; background: rgba(255, 135, 150, .06); }
+
+  /* ---------- how it works ---------- */
+  .how-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .how-card { padding: 22px 24px; display: flex; flex-direction: column; gap: 10px; }
+  .how-top { display: flex; align-items: center; gap: 12px; margin-bottom: 2px; }
+  .step-num {
+    width: 32px; height: 32px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center;
+    font-size: .82rem; font-weight: 700; color: #06202a;
+    background: linear-gradient(135deg, #5eead4, #93c5fd);
+  }
+  .how-card h3 { margin: 0; font-size: 1.03rem; font-weight: 650; letter-spacing: -.015em; }
+  .how-card p { margin: 0; font-size: .86rem; color: var(--muted); }
+  .how-card p code { color: #c7d2fe; font-size: .86em; background: rgba(132, 152, 255, .10); padding: 1px 5px; border-radius: 5px; }
+  .how-foot { margin-top: auto; padding-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px; }
+  .status-card { padding: 22px 24px; }
+  .status-card h3 { display: flex; align-items: center; gap: 9px; margin: 0 0 12px; font-size: .95rem; font-weight: 650; }
+  .status-card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+  .status-card li { position: relative; padding-left: 22px; font-size: .84rem; color: var(--muted); line-height: 1.5; }
+  .status-card li b { color: var(--text); font-weight: 600; }
+  .status-card.verified li::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--green); font-weight: 700; }
+  .status-card.planned li::before { content: "○"; position: absolute; left: 1px; top: -1px; color: var(--violet); font-weight: 700; }
+  .status-card.planned li { color: var(--muted-2); }
+  .status-card.planned li b { color: #cdd3ec; }
+
+  footer { margin-top: 76px; padding: 30px 0 44px; border-top: 1px solid rgba(132, 152, 255, .10); color: var(--muted-2); font-size: .80rem; }
+  .foot-row { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  .foot-links a { color: var(--muted); }
+  .foot-links a:hover { color: var(--cyan); }
+  .foot-note { margin: 14px 0 0; max-width: 780px; line-height: 1.55; }
+
+  noscript .ns { display: block; margin: 14px 0; padding: 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(16, 25, 56, .6); font-size: .82rem; color: var(--muted); word-break: break-all; }
+
+  @media (max-width: 980px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 26px; }
+    .hero-art { order: -1; max-width: 430px; margin: 0 auto; width: 100%; }
+    .hero { padding-top: 46px; }
+    .proof-grid, .sim-grid, .how-grid, .status-grid { grid-template-columns: minmax(0, 1fr); }
+    .proof-grid > *, .sim-grid > *, .how-grid > *, .status-grid > * { min-width: 0; }
+    .timeline { grid-template-columns: 1fr; gap: 0; padding-left: 4px; }
+    .tstep { padding: 0 0 18px 28px; }
+    .tstep::before { top: 2px; }
+    .tstep::after { top: 16px; left: 5px; right: auto; width: 1px; height: calc(100% - 6px); }
+  }
+  @media (max-width: 720px) {
+    .wrap { width: min(100% - 28px, 1160px); }
+    .nav { height: 60px; gap: 10px; }
+    .nav-links { display: none; }
+    .net-chip { font-size: .72rem; padding: 5px 10px; }
+    .hero { padding: 34px 0 30px; }
+    .section { padding-top: 52px; }
+    .hero-facts { gap: 12px 22px; }
+    .sim-form, .sim-result { padding: 18px; }
+    .card, .how-card, .status-card { padding: 18px; }
+    .predicate-box { padding: 18px; }
+    .timeline { grid-template-columns: 1fr; }
+    .table-scroll { border-radius: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href="#top" aria-label="Orbit Split — back to top">
+      <svg viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="4.2" fill="#5eead4"/>
+        <ellipse cx="18" cy="18" rx="14" ry="6.4" fill="none" stroke="#9385ff" stroke-width="1.5" transform="rotate(-28 18 18)"/>
+        <ellipse cx="18" cy="18" rx="14" ry="6.4" fill="none" stroke="#60a5fa" stroke-width="1.2" stroke-opacity=".7" transform="rotate(38 18 18)"/>
+        <circle cx="29.4" cy="11.6" r="2.1" fill="#ffc66d"/>
+      </svg>
+      <span>Orbit Split</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#proof">Live proof</a>
+      <a href="#simulator">Simulator</a>
+      <a href="#how">How it works</a>
+    </nav>
+    <div class="net-chip" id="net-chip" title="Live Stellar testnet ledger from Horizon">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="net-text">Checking testnet…</span>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ================= HERO ================= -->
+  <section class="hero" id="top">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="pulse" aria-hidden="true"></span> Stellar Hacks: Full Orbit · Testnet entry</p>
+        <h1>Split the bill.<br><span class="grad">No one has to join first.</span></h1>
+        <p class="lead">Orbit Split turns a group tab into <strong>Stellar Claimable Balances</strong>. Every share is locked with a deadline predicate, claimed with one signature, and whatever is still unclaimed when the deadline passes <strong>returns to the sender automatically</strong> — no contract, no server, no chasing.</p>
+        <div class="cta-row">
+          <a class="btn primary" href="#proof">See the live testnet proof</a>
+          <a class="btn ghost" href="#simulator">Try the settlement simulator</a>
+        </div>
+        <ul class="hero-facts">
+          <li><b>0</b><span>servers or build steps — one static page</span></li>
+          <li><b>0.00001 XLM</b><span>base fee per operation</span></li>
+          <li><b>3 verified</b><span>on-chain steps in the deadline run</span></li>
+        </ul>
+      </div>
+
+      <div class="hero-art" aria-hidden="true">
+        <div class="art-glow"></div>
+        <svg class="orbit-svg" viewBox="0 0 560 430" role="presentation">
+          <defs>
+            <radialGradient id="coreFill" cx="38%" cy="30%" r="80%">
+              <stop offset="0%" stop-color="#b9c6ff"/>
+              <stop offset="45%" stop-color="#6f63f5"/>
+              <stop offset="100%" stop-color="#2a2470"/>
+            </radialGradient>
+            <linearGradient id="pathClaim" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#5eead4"/>
+              <stop offset="100%" stop-color="#60a5fa"/>
+            </linearGradient>
+            <linearGradient id="pathReturn" x1="0" y1="1" x2="1" y2="0">
+              <stop offset="0%" stop-color="#ffc66d"/>
+              <stop offset="100%" stop-color="#9385ff"/>
+            </linearGradient>
+          </defs>
+
+          <circle cx="280" cy="250" r="205" class="orbit-line"/>
+          <circle cx="280" cy="250" r="152" class="orbit-line dashed"/>
+          <circle cx="280" cy="250" r="96" class="orbit-line strong"/>
+
+          <!-- claim path (top node -> core) -->
+          <path d="M280 68 L280 192" class="path claim"/>
+          <!-- hold path (right node -> core) -->
+          <path d="M452 350 Q378 330 338 283" class="path hold"/>
+          <!-- return path (left node -> core) -->
+          <path d="M108 350 Q182 330 222 283" class="path return"/>
+
+          <!-- top: claimed before deadline -->
+          <circle cx="280" cy="45" r="30" class="node-halo" style="stroke:#5eead4"/>
+          <circle cx="280" cy="45" r="14" fill="#5eead4"/>
+          <circle cx="280" cy="45" r="5" fill="#052e2b"/>
+          <text x="280" y="17" text-anchor="middle" class="svg-label">2 XLM · claimed before deadline</text>
+
+          <!-- right-bottom: still locked -->
+          <circle cx="459" cy="352.5" r="30" class="node-halo h2" style="stroke:#9385ff"/>
+          <circle cx="459" cy="352.5" r="14" fill="#9385ff"/>
+          <circle cx="459" cy="352.5" r="5" fill="#17123f"/>
+          <text x="552" y="392" text-anchor="end" class="svg-label">5 XLM · locked in orbit</text>
+
+          <!-- left-bottom: reclaimed -->
+          <circle cx="101" cy="352.5" r="30" class="node-halo h3" style="stroke:#ffc66d"/>
+          <circle cx="101" cy="352.5" r="14" fill="#ffc66d"/>
+          <circle cx="101" cy="352.5" r="5" fill="#3b2604"/>
+          <text x="8" y="392" text-anchor="start" class="svg-label">5 XLM · reclaimed after deadline</text>
+
+          <!-- core -->
+          <circle cx="280" cy="250" r="62" fill="url(#coreFill)" stroke="rgba(255,255,255,.22)" stroke-width="1"/>
+          <circle cx="280" cy="250" r="76" fill="none" stroke="rgba(94,234,212,.28)" stroke-width="1" stroke-dasharray="2 8"/>
+          <text x="280" y="248" text-anchor="middle" class="core-label">Orbit</text>
+          <text x="280" y="268" text-anchor="middle" class="core-label">Split</text>
+          <text x="280" y="286" text-anchor="middle" class="core-sub">STELLAR · TESTNET</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= LIVE PROOF ================= -->
+  <section class="section" id="proof">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Live from Stellar testnet</p>
+          <h2>Proof, read straight from Horizon</h2>
+          <p class="sub">Every row below is fetched live from <code>horizon-testnet.stellar.org</code> when this page loads — transaction outcome, ledger, fee and account balances. If the network cannot be reached, the page says so and falls back to the labelled build-time snapshot instead of pretending it is live.</p>
+        </div>
+        <button class="btn ghost small" id="refresh-btn" type="button">Re-check live</button>
+      </div>
+
+      <div class="banner" id="live-banner" role="status" aria-live="polite">Querying <code>horizon-testnet.stellar.org</code>…</div>
+
+      <div class="table-scroll" role="region" aria-label="Verified testnet transactions" tabindex="0">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Operation</th>
+              <th scope="col">Transaction hash (Stellar Expert ↗)</th>
+              <th scope="col">Ledger</th>
+              <th scope="col">Closed (UTC)</th>
+              <th scope="col">Fee</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="tx-body"></tbody>
+        </table>
+      </div>
+
+      <noscript>
+        <div class="ns">
+          JavaScript is off, so the live Horizon query and simulator cannot run. Recorded testnet transactions:
+          create 3c3c2687483016980dd83b7c1a90162d42852d659c11b45765a6833d0850b10b ·
+          claim-before 171001225b8add0353d0885dbe68b3e777242b6a7d01dff719f958768d331116 ·
+          reclaim f4d645c627527e2eab1525d618ee49689a9442accab33304eede108768d22b9f ·
+          create (2026-12-14) c198bfa462eebb91f11b3872409a7d78ded548a01fcff8abc2ebd7ccbb1bfc4f ·
+          claim (2026-12-14) a8a9ed039856293261b3b87fad25b94647aceb953544904ecefbdd6e420fe90e
+        </div>
+      </noscript>
+
+      <div class="proof-grid">
+        <div class="card">
+          <h3>Live account state</h3>
+          <p class="mini">Native XLM balance and sequence number on testnet — play money from Friendbot, no real funds.</p>
+          <div id="account-list"></div>
+        </div>
+
+        <div class="card">
+          <h3>Deadline predicate used in the 2026-12-27 run</h3>
+          <p class="mini">Two claimants on every balance: the recipient can claim only before the deadline, the sender only after it.</p>
+          <pre class="code"><span class="c2">// balance deadline = 2026-12-27T02:04:10Z (unix 1798337050)</span>
+recipient → <span class="c1">before_absolute_time</span>(1798337050)
+sender    → <span class="c3">not</span>(<span class="c1">before_absolute_time</span>(1798337050))</pre>
+          <ol class="timeline" aria-label="Recorded timeline of the deadline run, UTC">
+            <li class="tstep ok"><time>02:03:30Z</time><b>Created</b><span>2 XLM + 5 XLM, 2 claimants each</span></li>
+            <li class="tstep ok"><time>02:03:35Z</time><b>2 XLM claimed</b><span>recipient signed before the deadline</span></li>
+            <li class="tstep deadline"><time>02:04:10Z</time><b>Deadline</b><span>ledger clock crosses the predicate</span></li>
+            <li class="tstep fail"><time>02:04:22Z</time><b>Late claim rejected</b><span><code>op_cannot_claim</code> — balance untouched</span></li>
+            <li class="tstep ok"><time>02:04:30Z</time><b>5 XLM reclaimed</b><span>sender got the unclaimed share back</span></li>
+          </ol>
+          <p class="fine">Recorded run facts (not a live calculation): see <code>proof-reclaim-2026-12-27.json</code> in the repository. The live table above re-checks all three transactions against Horizon.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= SIMULATOR ================= -->
+  <section class="section" id="simulator">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="kicker">Settlement simulator</p>
+          <h2>What would this bill look like?</h2>
+          <p class="sub">Pure arithmetic in your browser. <strong>No wallet, no transaction, no on-chain call</strong> — the simulator plans a split and shows the fee and reserve it would take on Stellar. It does not send anything.</p>
+        </div>
+        <span class="tag calc">Calculation only · not sent on-chain</span>
+      </div>
+
+      <div class="sim-grid">
+        <form class="panel sim-form" id="sim-form" novalidate>
+          <div class="field">
+            <label for="sim-total">Total bill</label>
+            <div class="input-row">
+              <input id="sim-total" type="number" min="0" step="any" value="120" inputmode="decimal" autocomplete="off">
+              <select id="sim-unit" aria-label="Bill unit">
+                <option value="XLM">XLM</option>
+                <option value="KRW">KRW</option>
+                <option value="USD">USD</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="sim-people">People <span class="hint">including you · 2–100</span></label>
+            <div class="stepper">
+              <button type="button" data-step="-1" aria-label="One fewer person">−</button>
+              <input id="sim-people" type="number" min="2" max="100" step="1" value="4" inputmode="numeric">
+              <button type="button" data-step="1" aria-label="One more person">+</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="sim-deadline">Claim deadline <span class="hint">your local time</span></label>
+            <input id="sim-deadline" type="datetime-local">
+            <div class="quick-row">
+              <button type="button" class="chip" data-hours="1">+1 hour</button>
+              <button type="button" class="chip" data-hours="24">+24 hours</button>
+              <button type="button" class="chip" data-hours="168">+7 days</button>
+            </div>
+          </div>
+          <p class="sim-note">Shares left unclaimed at the deadline become reclaimable by the sender. Each person's share is rounded down to the asset's smallest unit; the remainder stays with the sender.</p>
+        </form>
+
+        <div class="panel sim-result" id="sim-result" aria-live="polite">
+          <!-- filled by JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= HOW IT WORKS ================= -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="kicker">How it works</p>
+          <h2>Stellar's built-ins do the work</h2>
+          <p class="sub">Claimable Balances, absolute-time predicates and CAP-33 sponsored reserves are protocol features — Orbit Split composes them into group settlement instead of deploying a contract.</p>
+        </div>
+      </div>
+
+      <div class="how-grid">
+        <article class="panel how-card">
+          <div class="how-top">
+            <span class="step-num" aria-hidden="true">1</span>
+            <h3>Lock every share on-chain</h3>
+          </div>
+          <p>A single transaction carries one <code>CreateClaimableBalance</code> operation per person. Each balance holds that person's exact share and has two claimants: the recipient, and the sender as the fallback. No custodian holds the money in between.</p>
+          <div class="how-foot">
+            <span class="tag ok">Verified · testnet</span>
+            <span class="tag">tx 3c3c2687…</span>
+          </div>
+        </article>
+
+        <article class="panel how-card">
+          <div class="how-top">
+            <span class="step-num" aria-hidden="true">2</span>
+            <h3>Claim with one signature before the deadline</h3>
+          </div>
+          <p>The recipient's claimant entry uses <code>before_absolute_time(deadline)</code>. Signing one <code>ClaimClaimableBalance</code> operation moves the share to their account. After the deadline the same attempt is rejected with <code>op_cannot_claim</code> — proven in the 2026-12-27 run.</p>
+          <div class="how-foot">
+            <span class="tag ok">Verified · testnet</span>
+            <span class="tag">tx 17100122…</span>
+          </div>
+        </article>
+
+        <article class="panel how-card">
+          <div class="how-top">
+            <span class="step-num" aria-hidden="true">3</span>
+            <h3>Unclaimed shares come home automatically</h3>
+          </div>
+          <p>The sender is a second claimant with <code>not(before_absolute_time(deadline))</code>. Once the ledger clock passes the deadline, the sender claims back exactly what nobody took — no cron job, no manual reminder, no lost balance sitting on the ledger.</p>
+          <div class="how-foot">
+            <span class="tag ok">Verified · testnet</span>
+            <span class="tag">tx f4d645c6…</span>
+          </div>
+        </article>
+
+        <article class="panel how-card">
+          <div class="how-top">
+            <span class="step-num" aria-hidden="true">4</span>
+            <h3>No account? CAP-33 sponsored reserves</h3>
+          </div>
+          <p>Design: a share link can carry a fresh one-time Stellar account. With CAP-33 <code>Begin/End Sponsoring Future Reserves</code>, the sender covers that account's two base reserves (1 XLM), so a recipient with zero XLM and no account can claim their share. This is the onboarding design — <strong>not yet implemented or proven on testnet</strong> in this submission.</p>
+          <div class="how-foot">
+            <span class="tag design">Design · planned</span>
+            <span class="tag">not in proof</span>
+          </div>
+        </article>
+      </div>
+
+      <div class="status-grid">
+        <div class="panel status-card verified">
+          <h3><span aria-hidden="true">✅</span> What is real, right now</h3>
+          <ul>
+            <li><b>Create + claim</b> — 20 XLM claimable balance created and claimed on testnet (<code>proof_of_mechanic.py</code>, 2026-12-14).</li>
+            <li><b>Deadline-gated claim</b> — 2 XLM claimed before the deadline with the same predicate that blocks late claims (<code>proof_of_reclaim.py</code>, 2026-12-27).</li>
+            <li><b>Late claim rejected, then reclaimed</b> — <code>op_cannot_claim</code> at 02:04:22Z; sender reclaimed 5 XLM at 02:04:30Z; balance entry gone (404 from Horizon).</li>
+            <li><b>Live Horizon reads</b> — this page queries transaction, ledger and account state directly from <code>horizon-testnet.stellar.org</code>.</li>
+          </ul>
+        </div>
+
+        <div class="panel status-card planned">
+          <h3><span aria-hidden="true">🛰️</span> Built here, but not on-chain (and what's next)</h3>
+          <ul>
+            <li><b>This page</b> — a single static HTML file, no build step and no server; the simulator is client-side math only.</li>
+            <li><b>Self-serve settlement creation</b> — browser flow to build the create transaction and shareable claim links (wallet signing) — <b>not built yet</b>.</li>
+            <li><b>CAP-33 sponsored onboarding</b> — sender-funded new accounts for zero-XLM recipients — <b>design only, not built yet</b>.</li>
+            <li><b>Mainnet readiness</b> — asset choice (XLM / USDC), fee-bump handling and surge pricing — <b>not built yet</b>.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-row">
+      <div><strong style="color:#dbe3ff">Orbit Split</strong> · MIT License · Stellar testnet only — no real funds</div>
+      <div class="foot-links">
+        <a href="https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail" target="_blank" rel="noopener">Stellar Hacks: Full Orbit ↗</a>
+        <a href="https://horizon-testnet.stellar.org" target="_blank" rel="noopener">Horizon testnet ↗</a>
+        <a href="https://stellar.expert/explorer/testnet" target="_blank" rel="noopener">Stellar Expert testnet ↗</a>
+      </div>
+    </div>
+    <p class="foot-note">Built for Stellar Hacks: Full Orbit (submissions close 2026-12-29 20:00 UTC / 2026-12-30 05:00 KST). Everything marked “Verified” was executed as real testnet transactions; everything else is labelled design or plan. Judges can re-run <code>proof_of_mechanic.py</code> and <code>proof_of_reclaim.py</code> from the repository.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var HORIZON = 'https://horizon-testnet.stellar.org';
+
+  // ---------- static run metadata ----------
+  var GROUPS = [
+    { id: 'deadline', label: 'Deadline predicate run · 2026-12-27 (KST) · proof-reclaim-2026-12-27.json' },
+    { id: 'mechanic', label: 'Core mechanic run · 2026-12-14 (KST) · proof-2026-12-14.json' }
+  ];
+
+  var TXS = [
+    {
+      group: 'deadline',
+      title: 'Create 2 claimable balances with deadline predicate',
+      desc: '2 XLM (claim before deadline) + 5 XLM (reclaim after deadline). Each balance has the same two claimants: recipient before_absolute_time(T), sender not(before_absolute_time(T)).',
+      hash: '3c3c2687483016980dd83b7c1a90162d42852d659c11b45765a6833d0850b10b'
+    },
+    {
+      group: 'deadline',
+      title: 'Claim 2 XLM before the deadline',
+      desc: 'Recipient signs one ClaimClaimableBalance at 02:03:35Z — 35 seconds before the 02:04:10Z deadline.',
+      hash: '171001225b8add0353d0885dbe68b3e777242b6a7d01dff719f958768d331116'
+    },
+    {
+      group: 'deadline',
+      title: 'Reclaim 5 XLM after the deadline',
+      desc: 'Recipient’s late claim at 02:04:22Z was rejected (op_cannot_claim), then the sender claimed the unclaimed 5 XLM at 02:04:30Z.',
+      hash: 'f4d645c627527e2eab1525d618ee49689a9442accab33304eede108768d22b9f'
+    },
+    {
+      group: 'mechanic',
+      title: 'Create a 20 XLM claimable balance',
+      desc: 'Unconditional proof of the core mechanic: one sender, one recipient, one shared balance.',
+      hash: 'c198bfa462eebb91f11b3872409a7d78ded548a01fcff8abc2ebd7ccbb1bfc4f'
+    },
+    {
+      group: 'mechanic',
+      title: 'Claim the 20 XLM share',
+      desc: 'Recipient signed ClaimClaimableBalance; Horizon re-check showed 0 open balances left and 10,019.99 XLM received.',
+      hash: 'a8a9ed039856293261b3b87fad25b94647aceb953544904ecefbdd6e420fe90e'
+    }
+  ];
+
+  var ACCOUNTS = [
+    { group: 'deadline', role: 'Sender · 2026-12-27', addr: 'GAZPAE2H7QL6X4GC5QSCR4KUTNMBOSRU3OMNIDMSTY7BL236LFFPOUWQ', claims: false },
+    { group: 'deadline', role: 'Recipient · 2026-12-27', addr: 'GDGJ22CEV7ARWWEXTCCHBYMIA2RDD35LHTIODI3Q3WXEA4GH34BNOCRU', claims: true },
+    { group: 'mechanic', role: 'Sender · 2026-12-14', addr: 'GASE2YU5PZUTYZ5SHFRFYY7F3ZPEHFD24RZTUVBVTUKXT5GQNDCMNOBE', claims: false },
+    { group: 'mechanic', role: 'Recipient · 2026-12-14', addr: 'GBZYF5TG53VX4WCSRCGFLEHLFWDPSVT2Z7WZXMBDYXK2UFXWYJZFUW2M', claims: true }
+  ];
+
+  // Build-time snapshot (Horizon queried 2026-12-27 02:06:59Z / 11:06 KST). Only shown, labelled, if live fetch fails.
+  var SNAPSHOT = {
+    captured_at_utc: '2026-12-27T02:06:59Z',
+    captured_at_kst: '2026-12-27 11:06 KST',
+    transactions: {
+      '3c3c2687483016980dd83b7c1a90162d42852d659c11b45765a6833d0850b10b': { successful: true, ledger: 6462670, created_at: '2026-12-27T02:03:30Z', fee_charged: '200', operation_count: 2 },
+      '171001225b8add0353d0885dbe68b3e777242b6a7d01dff719f958768d331116': { successful: true, ledger: 6462671, created_at: '2026-12-27T02:03:35Z', fee_charged: '100', operation_count: 1 },
+      'f4d645c627527e2eab1525d618ee49689a9442accab33304eede108768d22b9f': { successful: true, ledger: 6462682, created_at: '2026-12-27T02:04:30Z', fee_charged: '100', operation_count: 1 },
+      'c198bfa462eebb91f11b3872409a7d78ded548a01fcff8abc2ebd7ccbb1bfc4f': { successful: true, ledger: 6245472, created_at: '2026-12-14T12:23:33Z', fee_charged: '100', operation_count: 1 },
+      'a8a9ed039856293261b3b87fad25b94647aceb953544904ecefbdd6e420fe90e': { successful: true, ledger: 6245473, created_at: '2026-12-14T12:23:38Z', fee_charged: '100', operation_count: 1 }
+    },
+    accounts: {
+      'GASE2YU5PZUTYZ5SHFRFYY7F3ZPEHFD24RZTUVBVTUKXT5GQNDCMNOBE': { native_balance: '9979.9999900', sequence: '26824085103181825' },
+      'GBZYF5TG53VX4WCSRCGFLEHLFWDPSVT2Z7WZXMBDYXK2UFXWYJZFUW2M': { native_balance: '10019.9999900', sequence: '26824089398149121' },
+      'GAZPAE2H7QL6X4GC5QSCR4KUTNMBOSRU3OMNIDMSTY7BL236LFFPOUWQ': { native_balance: '9997.9999700', sequence: '27756943409938434' },
+      'GDGJ22CEV7ARWWEXTCCHBYMIA2RDD35LHTIODI3Q3WXEA4GH34BNOCRU': { native_balance: '10001.9999800', sequence: '27756947704905730' }
+    },
+    open_claimable_balances: {
+      'GBZYF5TG53VX4WCSRCGFLEHLFWDPSVT2Z7WZXMBDYXK2UFXWYJZFUW2M': 0,
+      'GDGJ22CEV7ARWWEXTCCHBYMIA2RDD35LHTIODI3Q3WXEA4GH34BNOCRU': 0
+    }
+  };
+
+  // ---------- live state ----------
+  var state = {
+    tx: {},
+    txSource: {},
+    accounts: {},
+    acctSource: {},
+    open: {},
+    openSource: {},
+    ledger: null,
+    checkedAt: null
+  };
+
+  // seed from snapshot
+  TXS.forEach(function (t) {
+    state.tx[t.hash] = SNAPSHOT.transactions[t.hash] || null;
+    state.txSource[t.hash] = 'snapshot';
+  });
+  ACCOUNTS.forEach(function (a) {
+    state.accounts[a.addr] = SNAPSHOT.accounts[a.addr] || null;
+    state.acctSource[a.addr] = 'snapshot';
+    if (a.claims) {
+      state.open[a.addr] = SNAPSHOT.open_claimable_balances[a.addr];
+      state.openSource[a.addr] = 'snapshot';
+    }
+  });
+
+  var $ = function (id) { return document.getElementById(id); };
+  var txBody = $('tx-body');
+  var accountList = $('account-list');
+  var banner = $('live-banner');
+  var netChip = $('net-chip');
+  var netText = $('net-text');
+  var refreshBtn = $('refresh-btn');
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+
+  function shortHash(h) { return h.slice(0, 10) + '…'; }
+
+  function fmtLedger(n) {
+    if (n === null || n === undefined) return '—';
+    return Number(n).toLocaleString('en-US');
+  }
+
+  function fmtFee(stroops) {
+    if (stroops === null || stroops === undefined) return '—';
+    var x = Number(stroops);
+    if (!isFinite(x)) return '—';
+    var xlm = x / 10000000;
+    return x + ' stroops · ' + xlm.toFixed(7).replace(/0+$/, '').replace(/\.$/, '') + ' XLM';
+  }
+
+  function fmtClosed(iso) {
+    if (!iso) return '—';
+    return iso.replace('T', ' ').replace('Z', ' UTC');
+  }
+
+  function fmtTime(d) {
+    try {
+      return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    } catch (e) { return d.toISOString().slice(11, 19) + ' UTC'; }
+  }
+
+  function badge(kind, text) {
+    return el('span', 'badge ' + kind, text);
+  }
+
+  function renderTxs() {
+    txBody.textContent = '';
+    GROUPS.forEach(function (g) {
+      var groupRow = document.createElement('tr');
+      groupRow.className = 'group-row';
+      var gd = el('td', null, g.label);
+      gd.colSpan = 6;
+      groupRow.appendChild(gd);
+      txBody.appendChild(groupRow);
+
+      TXS.filter(function (t) { return t.group === g.id; }).forEach(function (t) {
+        var tr = document.createElement('tr');
+
+        // Operation
+        var tdOp = document.createElement('td');
+        tdOp.appendChild(el('div', 'op-title', t.title));
+        tdOp.appendChild(el('div', 'op-desc', t.desc));
+        tr.appendChild(tdOp);
+
+        // Hash link
+        var tdHash = document.createElement('td');
+        var a = el('a', 'hash-link', t.hash);
+        a.href = 'https://stellar.expert/explorer/testnet/tx/' + t.hash;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.title = 'Open on Stellar Expert (testnet)';
+        tdHash.appendChild(a);
+        tr.appendChild(tdHash);
+
+        var rec = state.tx[t.hash];
+        var src = state.txSource[t.hash];
+
+        // Ledger
+        tr.appendChild(el('td', 'num', rec ? fmtLedger(rec.ledger) : '—'));
+        // Closed
+        tr.appendChild(el('td', 'num', rec ? fmtClosed(rec.created_at) : '—'));
+        // Fee
+        tr.appendChild(el('td', 'num', rec ? fmtFee(rec.fee_charged) : '—'));
+
+        // Status
+        var tdStatus = document.createElement('td');
+        tdStatus.className = 'status-cell';
+        if (src === 'live') {
+          tdStatus.appendChild(rec && rec.successful === true ? badge('ok', 'confirmed · live') : badge('err', 'failed · live'));
+        } else if (src === 'notfound') {
+          tdStatus.appendChild(badge('err', 'not found'));
+        } else if (src === 'error') {
+          tdStatus.appendChild(badge('snap', 'snapshot (offline)'));
+        } else {
+          tdStatus.appendChild(badge('snap', 'recorded snapshot'));
+        }
+        tr.appendChild(tdStatus);
+        txBody.appendChild(tr);
+      });
+    });
+  }
+
+  function renderAccounts() {
+    accountList.textContent = '';
+    ACCOUNTS.forEach(function (a) {
+      var box = el('div', 'acct');
+      var head = el('div', 'acct-head');
+      head.appendChild(el('span', 'acct-role', a.role));
+      var src = state.acctSource[a.addr];
+      head.appendChild(src === 'live' ? badge('ok', 'live') : badge('snap', src === 'error' ? 'snapshot (offline)' : 'snapshot'));
+      box.appendChild(head);
+      box.appendChild(el('div', 'acct-addr', a.addr));
+
+      var figs = el('div', 'acct-figs');
+      var rec = state.accounts[a.addr];
+      var figBal = el('span', 'fig');
+      figBal.appendChild(el('b', null, rec ? Number(rec.native_balance).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 7 }) + ' XLM' : '—'));
+      figBal.appendChild(el('span', null, 'native balance'));
+      figs.appendChild(figBal);
+
+      var figSeq = el('span', 'fig');
+      figSeq.appendChild(el('b', null, rec ? rec.sequence : '—'));
+      figSeq.appendChild(el('span', null, 'sequence'));
+      figs.appendChild(figSeq);
+
+      if (a.claims) {
+        var figOpen = el('span', 'fig');
+        var openVal = state.open[a.addr];
+        figOpen.appendChild(el('b', null, openVal === undefined || openVal === null ? '—' : String(openVal)));
+        figOpen.appendChild(el('span', null, 'open claimable balances'));
+        figs.appendChild(figOpen);
+      }
+      box.appendChild(figs);
+      accountList.appendChild(box);
+    });
+  }
+
+  function setBanner(kind, html) {
+    banner.className = 'banner' + (kind ? ' ' + kind : '');
+    banner.innerHTML = html; // static strings only
+  }
+
+  function setNet(kind, text) {
+    netChip.className = 'net-chip' + (kind ? ' ' + kind : '');
+    netText.textContent = text;
+  }
+
+  function fetchJSON(url, ms) {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, ms || 9000);
+    return fetch(url, { signal: ctl.signal, headers: { Accept: 'application/json' }, cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) {
+          var err = new Error('HTTP ' + res.status);
+          err.status = res.status;
+          throw err;
+        }
+        return res.json();
+      })
+      .then(function (data) { clearTimeout(timer); return data; }, function (e) { clearTimeout(timer); throw e; });
+  }
+
+  function settle(promise) {
+    return promise.then(function (v) { return { ok: true, v: v }; }, function (e) { return { ok: false, e: e }; });
+  }
+
+  function checkLive() {
+    if (refreshBtn) refreshBtn.disabled = true;
+    setBanner('', 'Querying <code>horizon-testnet.stellar.org</code>…');
+    var liveOk = 0, liveFail = 0, firstError = '';
+
+    var jobs = [];
+
+    // latest ledger (network chip)
+    jobs.push(settle(fetchJSON(HORIZON + '/ledgers?order=desc&limit=1')).then(function (r) {
+      if (r.ok) {
+        var recs = (r.v._embedded && r.v._embedded.records) || [];
+        state.ledger = recs.length ? recs[0].sequence : null;
+        if (state.ledger !== null) { setNet('ok', 'Testnet live · ledger #' + fmtLedger(state.ledger)); }
+        else { setNet('err', 'Testnet answered without a ledger'); }
+      } else {
+        state.ledger = null; liveFail++;
+        firstError = firstError || ('ledger: ' + (r.e && r.e.status ? 'HTTP ' + r.e.status : 'network error'));
+        setNet('err', 'Testnet unreachable — snapshot shown');
+      }
+    }));
+
+    // transactions
+    TXS.forEach(function (t) {
+      jobs.push(settle(fetchJSON(HORIZON + '/transactions/' + t.hash)).then(function (r) {
+        if (r.ok) {
+          var j = r.v;
+          state.tx[t.hash] = {
+            successful: j.successful,
+            ledger: j.ledger,
+            created_at: j.created_at,
+            fee_charged: j.fee_charged,
+            operation_count: j.operation_count
+          };
+          state.txSource[t.hash] = 'live';
+          liveOk++;
+        } else {
+          liveFail++;
+          firstError = firstError || ('tx ' + shortHash(t.hash) + ': ' + (r.e && r.e.status ? 'HTTP ' + r.e.status : 'network error'));
+          if (r.e && r.e.status === 404) {
+            state.txSource[t.hash] = 'notfound';
+          } else {
+            state.txSource[t.hash] = 'error';
+            state.tx[t.hash] = SNAPSHOT.transactions[t.hash] || null;
+          }
+        }
+      }));
+    });
+
+    // accounts
+    ACCOUNTS.forEach(function (a) {
+      jobs.push(settle(fetchJSON(HORIZON + '/accounts/' + a.addr)).then(function (r) {
+        if (r.ok) {
+          var j = r.v;
+          var nat = null;
+          (j.balances || []).some(function (b) {
+            if (b.asset_type === 'native') { nat = b.balance; return true; }
+            return false;
+          });
+          state.accounts[a.addr] = { native_balance: nat, sequence: j.sequence };
+          state.acctSource[a.addr] = 'live';
+          liveOk++;
+        } else {
+          liveFail++;
+          firstError = firstError || ('account ' + a.addr.slice(0, 6) + '…: ' + (r.e && r.e.status ? 'HTTP ' + r.e.status : 'network error'));
+          state.acctSource[a.addr] = 'error';
+          state.accounts[a.addr] = SNAPSHOT.accounts[a.addr] || null;
+        }
+      }));
+
+      if (a.claims) {
+        jobs.push(settle(fetchJSON(HORIZON + '/claimable_balances?claimant=' + a.addr + '&limit=200')).then(function (r) {
+          if (r.ok) {
+            var recs = (r.v._embedded && r.v._embedded.records) || [];
+            state.open[a.addr] = recs.length;
+            state.openSource[a.addr] = 'live';
+          } else {
+            liveFail++;
+            firstError = firstError || ('open balances ' + a.addr.slice(0, 6) + '…: ' + (r.e && r.e.status ? 'HTTP ' + r.e.status : 'network error'));
+            state.open[a.addr] = SNAPSHOT.open_claimable_balances[a.addr];
+            state.openSource[a.addr] = 'error';
+          }
+        }));
+      }
+    });
+
+    Promise.all(jobs).then(function () {
+      state.checkedAt = new Date();
+      renderTxs();
+      renderAccounts();
+      if (refreshBtn) refreshBtn.disabled = false;
+
+      var stamp = fmtTime(state.checkedAt);
+      if (liveOk > 0 && liveFail === 0) {
+        setBanner('ok', '<b>Live ·</b> Horizon answered at ' + stamp + ' (your device time). Every row below is on-chain testnet data queried just now.');
+      } else if (liveOk > 0 && liveFail > 0) {
+        setBanner('warn', '<b>Partial live result at ' + stamp + ' ·</b> ' + liveFail + ' Horizon queried failed (' + escapeHtml(firstError) + '). Cells that could not be refreshed fall back to the recorded build-time snapshot from ' + escapeHtml(SNAPSHOT.captured_at_kst) + '.');
+      } else {
+        setBanner('err', '<b>Live Horizon query unavailable ·</b> ' + escapeHtml(firstError || 'network error') + '. Showing the recorded build-time snapshot from ' + escapeHtml(SNAPSHOT.captured_at_kst) + ' — not live.');
+      }
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  if (refreshBtn) refreshBtn.addEventListener('click', checkLive);
+
+  // ===================== SIMULATOR =====================
+  var UNITS = {
+    XLM: { dec: 7, name: 'XLM' },
+    KRW: { dec: 0, name: 'KRW' },
+    USD: { dec: 2, name: 'USD' }
+  };
+
+  function fmtUnits(u, unit) {
+    u = Math.max(0, Math.round(u));
+    if (unit === 'KRW') return '₩' + u.toLocaleString('en-US');
+    if (unit === 'USD') {
+      var d = Math.floor(u / 100), c = u % 100;
+      return '$' + d.toLocaleString('en-US') + '.' + String(c).padStart(2, '0');
+    }
+    // XLM: stroops (10^-7)
+    var whole = Math.floor(u / 10000000);
+    var frac = String(u % 10000000).padStart(7, '0').replace(/0+$/, '');
+    return whole.toLocaleString('en-US') + (frac ? '.' + frac : '') + ' XLM';
+  }
+
+  function parseAmountToUnits(raw, unit) {
+    var n = Number(raw);
+    if (!isFinite(n) || n < 0) return null;
+    var scale = Math.pow(10, UNITS[unit].dec);
+    var u = Math.round(n * scale);
+    if (!isFinite(u) || u > 9000000000000000) return null;
+    return u;
+  }
+
+  function xlmFromStroops(s) {
+    var whole = Math.floor(s / 10000000);
+    var frac = String(s % 10000000).padStart(7, '0').replace(/0+$/, '');
+    return whole.toLocaleString('en-US') + (frac ? '.' + frac : '');
+  }
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+
+  function toLocalInputValue(d) {
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + 'T' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  function fmtDeadline(d) {
+    var kst;
+    try {
+      kst = d.toLocaleString('en-US', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) + ' KST';
+    } catch (e) { kst = ''; }
+    var utc = d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+    return { kst: kst, utc: utc };
+  }
+
+  function fmtCountdown(ms) {
+    if (ms <= 0) return 'Past deadline — shares are reclaimable now';
+    var m = Math.floor(ms / 60000);
+    var days = Math.floor(m / 1440), hours = Math.floor((m % 1440) / 60), mins = m % 60;
+    if (days > 0) return 'in ' + days + 'd ' + hours + 'h ' + mins + 'm';
+    if (hours > 0) return 'in ' + hours + 'h ' + mins + 'm';
+    return 'in ' + mins + 'm';
+  }
+
+  var simTotal = $('sim-total');
+  var simUnit = $('sim-unit');
+  var simPeople = $('sim-people');
+  var simDeadline = $('sim-deadline');
+  var simResult = $('sim-result');
+
+  function setDeadlineFromNow(hours) {
+    var d = new Date(Date.now() + hours * 3600 * 1000);
+    d.setSeconds(0, 0);
+    simDeadline.value = toLocalInputValue(d);
+    renderSim();
+  }
+
+  function renderSim() {
+    if (!simResult) return;
+    var unit = UNITS[simUnit.value] ? simUnit.value : 'XLM';
+    var totalUnits = parseAmountToUnits(simTotal.value, unit);
+    var people = Math.floor(Number(simPeople.value));
+
+    if (totalUnits === null || totalUnits <= 0) {
+      simResult.innerHTML = '<div class="sim-error">Enter a total bill greater than 0 to see the split.</div>';
+      return;
+    }
+    if (!isFinite(people) || people < 2 || people > 100) {
+      simResult.innerHTML = '<div class="sim-error">People must be a whole number between 2 and 100.</div>';
+      return;
+    }
+
+    var shareUnits = Math.floor(totalUnits / people);
+    var remainderUnits = totalUnits - shareUnits * people;
+
+    var deadline = new Date(simDeadline.value);
+    if (isNaN(deadline.getTime())) {
+      deadline = new Date(Date.now() + 24 * 3600 * 1000);
+    }
+    var dl = fmtDeadline(deadline);
+    var left = deadline.getTime() - Date.now();
+
+    // Stellar protocol constants (as of Dec 2026): base fee 100 stroops/op, base reserve 0.5 XLM.
+    var createFeeStroops = people * 100;
+    var shareStr = fmtUnits(shareUnits, unit);
+    var totalStr = fmtUnits(totalUnits, unit);
+    var remStr = fmtUnits(remainderUnits, unit);
+
+    var html = '';
+    html += '<div class="sim-result-head"><h3>Simulated plan</h3><span class="tag calc">Simulation · nothing sent</span></div>';
+    html += '<div class="sim-hero">';
+    html += '<span class="label">Each person\'s share</span>';
+    html += '<strong>' + escapeHtml(shareStr) + '</strong>';
+    html += '<span class="subline">' + people + ' people × ' + escapeHtml(shareStr) + ' = ' + escapeHtml(fmtUnits(shareUnits * people, unit)) + ' of ' + escapeHtml(totalStr) + '</span>';
+    html += '</div>';
+
+    html += '<div class="sim-rows">';
+    html += '<div class="sim-row"><span>Remainder stays with sender</span><b>' + escapeHtml(remStr) + '</b></div>';
+    html += '<div class="sim-row"><span>Claim deadline (KST)</span><b>' + escapeHtml(dl.kst) + '<small>' + escapeHtml(dl.utc) + '</small></b></div>';
+    html += '<div class="sim-row"><span>Time left</span><b>' + escapeHtml(fmtCountdown(left)) + '</b></div>';
+    html += '</div>';
+
+    html += '<div class="share-chips" aria-label="Simulated shares">';
+    var show = Math.min(people, 24);
+    for (var i = 1; i <= show; i++) {
+      html += '<span class="share-chip">#' + i + ' · ' + escapeHtml(shareStr) + '</span>';
+    }
+    if (people > show) html += '<span class="share-chip more">+' + (people - show) + ' more shares</span>';
+    html += '</div>';
+
+    html += '<div class="fees">';
+    html += '<h4>Network cost estimate (XLM)</h4>';
+    html += '<div class="fee-row"><span>Create transaction — ' + people + ' operation' + (people > 1 ? 's' : '') + ' × 0.00001 XLM</span><b>' + xlmFromStroops(createFeeStroops) + ' XLM</b></div>';
+    html += '<div class="fee-row"><span>Claim fee — paid by each recipient (1 op)</span><b>0.00001 XLM each</b></div>';
+    html += '<div class="fee-row"><span>Reclaim fee — paid by sender per unclaimed share (1 op)</span><b>0.00001 XLM each</b></div>';
+    html += '<div class="fee-row"><span>Sender reserve while balances are open — ' + people + ' × 1 XLM (2 claimants × 0.5 XLM)</span><b>' + people.toLocaleString('en-US') + ' XLM</b></div>';
+    html += '</div>';
+
+    html += '<p class="fine">Simulation only — calculated in your browser from Stellar protocol constants (base fee 100 stroops per operation, base reserve 0.5 XLM per entry; each claimable balance has 2 claimants, so 1 XLM of the sender\'s minimum balance is held per open share and released when it is claimed or reclaimed). Nothing here is built, signed or sent. Actual fees can rise with network surge pricing.</p>';
+
+    simResult.innerHTML = html;
+  }
+
+  function clampPeople() {
+    var n = Math.floor(Number(simPeople.value));
+    if (!isFinite(n)) n = 2;
+    n = Math.max(2, Math.min(100, n));
+    simPeople.value = n;
+  }
+
+  if (simTotal && simUnit && simPeople && simDeadline) {
+    simDeadline.value = toLocalInputValue(new Date(Date.now() + 24 * 3600 * 1000));
+    simTotal.addEventListener('input', renderSim);
+    simUnit.addEventListener('change', renderSim);
+    simPeople.addEventListener('input', function () { renderSim(); });
+    simPeople.addEventListener('change', function () { clampPeople(); renderSim(); });
+    simDeadline.addEventListener('input', renderSim);
+    Array.prototype.forEach.call(document.querySelectorAll('.stepper [data-step]'), function (btn) {
+      btn.addEventListener('click', function () {
+        clampPeople();
+        simPeople.value = Math.max(2, Math.min(100, Number(simPeople.value) + Number(btn.getAttribute('data-step'))));
+        renderSim();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.quick-row [data-hours]'), function (btn) {
+      btn.addEventListener('click', function () {
+        setDeadlineFromNow(Number(btn.getAttribute('data-hours')));
+      });
+    });
+    renderSim();
+    // keep the countdown fresh while the page is open
+    setInterval(renderSim, 60000);
+  }
+
+  // initial render with snapshot, then live check
+  renderTxs();
+  renderAccounts();
+  checkLive();
+})();
+</script>
+</body>
+</html>
